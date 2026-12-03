@@ -1,0 +1,20 @@
+---
+// ① 最初の画面。
+// タイトルは左上から右下へ斜めに下りる（文字は絶対配置で、下端が 450px ほど）。その下の左に出展作品の札、右上の空きに日付の札を置く。
+// 日付の札は PC では右上に絶対配置し、スマホでは流れに戻す。
+// PC では高さを「画面の高さ − ヘッダー（57px）」にし、札を下へ寄せて、下端の棚が画面の下端にちょうど来るようにする。
+// 画面が低くて中身が入らないときは、そのぶん伸びる（タイトルと札は重ねない）。
+// 上の余白 540px は、タイトルの下端（450px ほど）から、吊るペグの分とドットグリッド 1 マス分（約 67px）を空けた位置。下の余白 92px は、棚を吊るペグ（棚の上端から 24〜58px 上）が札の下端に重ならない分
+import Section from './Section.astro';
+import WorksEntryPlate from './WorksEntryPlate.astro';
+import PeriodPlate from './PeriodPlate.astro';
+import HangingTitle from '../react/HangingTitle';
+import { site } from '../../lib/data';
+---
+
+<Section name="hero" label="最初の画面" flush class="relative flex flex-wrap items-start content-end gap-x-12 gap-y-10 min-h-[calc(100svh-57px)] px-[80px] pt-[540px] pb-[92px] max-md:flex-col max-md:flex-nowrap max-md:gap-y-12 max-md:min-h-[calc(100svh-57px)] max-md:px-[26px] max-md:pt-[372px] max-md:pb-[84px]">
+	<h1 class="sr-only">{site.title} つなぐ、かわる、うまれる</h1>
+	<HangingTitle client:only="react" />
+	<WorksEntryPlate />
+	<PeriodPlate />
+</Section>
