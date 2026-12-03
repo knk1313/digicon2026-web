@@ -1,7 +1,10 @@
 ---
-// ページの下端のフッター。過去の制作展へのリンク（アーカイブ）、クレジット、著作権の表記をまとめる。
+// ページの下端のフッター。過去の制作展へのリンク（アーカイブ）と著作権の表記をまとめる。
 // ヘッダーと同じく有孔ボード（main[data-board]）の外、その下に置く。吊らない
-const archives = ['2025', '2024', '2023', '2022'];
+const archives = ['2025', '2024', '2023', '2022'].map((year) => ({
+	year,
+	href: `https://digicon.mast.tsukuba.ac.jp/${year}/`,
+}));
 ---
 
 <footer id="archive" class="border-t border-hair bg-panel text-ink">
@@ -9,12 +12,10 @@ const archives = ['2025', '2024', '2023', '2022'];
 		<section aria-labelledby="footer-archive">
 			<h2 id="footer-archive" class="font-label text-[12px] font-bold text-mute">アーカイブ</h2>
 			<ul class="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-[14px]">
-				{archives.map((y) => <li><span>{y}</span></li>)}
+				{archives.map((a) => (
+					<li><a href={a.href} target="_blank" rel="noopener noreferrer" class="link-ext">{a.year}<span class="sr-only">（外部サイト・新しいタブで開く）</span></a></li>
+				))}
 			</ul>
-		</section>
-		<section aria-labelledby="footer-credit">
-			<h2 id="footer-credit" class="font-label text-[12px] font-bold text-mute">クレジット</h2>
-			<p class="mt-3 text-[14px]">未定</p>
 		</section>
 	</div>
 	<p class="border-t border-hair px-[60px] py-5 font-label text-[12px] text-mute max-md:px-[26px]">
