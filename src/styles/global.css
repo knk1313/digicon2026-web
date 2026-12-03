@@ -113,6 +113,28 @@ html {
   font-family: var(--font-label);
   font-size: 12px;
 }
+
+/* リンクの見分け。ただの文字は下線なし、
+   このページ内へ移るリンクは点線の下線（.link-page）、
+   外のサイトへ出るリンクは実線の下線と右上向きの矢印（.link-ext） */
+.link-page {
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+}
+.link-page:hover {
+  text-decoration-style: solid;
+}
+.link-ext {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.link-ext::after {
+  content: "↗";
+  margin-left: 0.2em;
+  font-size: 0.85em;
+  text-decoration: none;
+  display: inline-block;
+}
 }
 
 /* 吊り具（ペグ・ワイヤー・吊られる側の孔）のホバー。どこで吊られていて、どこをつまめるかの手がかり。
