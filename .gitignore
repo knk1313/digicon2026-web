@@ -18,7 +18,7 @@ npm-debug.log*
 .claude/.credentials.json
 
 # OpenCodeの設定
-.opencode/
+.opencode
 
 # エディタ
 .idea/
