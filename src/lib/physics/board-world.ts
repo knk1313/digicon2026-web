@@ -165,13 +165,13 @@ class BoardWorld {
 			type: 'dynamic',
 			position: toM(c),
 			angle,
-			linearDamping: 0.08,
-			angularDamping: 0.6,
+			linearDamping: 0.15,
+			angularDamping: 1.5,
 			bullet: true,
 			userData: tag,
 		});
-		// 文字は軽め（札の 1/3 ほどの密度）。札の上に落ちても札をあまり沈めず、軽く跳ねて転がる
-		body.createFixture(new Polygon(points.map(toM)), { density: 0.35, friction: 0.55, restitution: 0.12 });
+		// 文字は札と同じくらいの重さ（軽すぎると、ふわふわ跳ねて転がり続ける）。落ちたら重く止まる
+		body.createFixture(new Polygon(points.map(toM)), { density: 0.9, friction: 0.6, restitution: 0.04 });
 		return body;
 	}
 
