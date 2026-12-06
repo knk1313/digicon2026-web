@@ -1,4 +1,4 @@
-// 文字の形を測る。キャンバスに字を描き、インクのある画素から凸包（当たり判定の形）を作る。
+// 文字の形を測る。キャンバスに字（書体の字、または SVG の path の字形）を描き、インクのある画素から凸包（当たり判定の形）を作る。
 // 字形の下端を床の線にちょうど合わせるため、文字の箱ではなく実際のインクの形を使う。
 
 export interface Vec {
@@ -33,7 +33,30 @@ const cache = new Map<string, GlyphShape>();
  * 同じ字・同じ font は使い回す
  */
 export function glyphShape(ch: string, font: string, size: number): GlyphShape {
-	const key = `${ch}|${font}`;
+	return measureShape(`${ch}|${font}`, size, (ctx) => {
+		ctx.font = font;
+		ctx.textAlign = 'center';
+		ctx.textBaseline = 'alphabetic';
+		ctx.fillText(ch, 0, 0);
+	});
+}
+
+/**
+ * SVG の path で持っている字形（ロゴの字など）の形を測る。
+ * d は 1em = units の座標で、送りの箱の左端が x = 0、ベースラインが y = 0（下が正）。
+ * 基準点は glyphShape と同じく、送りの箱の横の中央・ベースライン
+ */
+export function pathShape(key: string, d: string, size: number, units = 1000): GlyphShape {
+	return measureShape(`path|${key}|${size}`, size, (ctx) => {
+		const s = size / units;
+		ctx.translate(-size / 2, 0);
+		ctx.scale(s, s);
+		ctx.fill(new Path2D(d));
+	});
+}
+
+/** draw で基準点（原点）のまわりに字を描き、インクのある画素から形を作る。同じ key は使い回す */
+function measureShape(key: string, size: number, draw: (ctx: CanvasRenderingContext2D) => void): GlyphShape {
 	const hit = cache.get(key);
 	if (hit) return hit;
 
@@ -47,11 +70,9 @@ export function glyphShape(ch: string, font: string, size: number): GlyphShape {
 	const ctx = canvas.getContext('2d', { willReadFrequently: true });
 	if (!ctx) throw new Error('canvas 2d が使えない');
 	ctx.scale(SCALE, SCALE);
-	ctx.font = font;
-	ctx.textAlign = 'center';
-	ctx.textBaseline = 'alphabetic';
+	ctx.translate(ox / SCALE, oy / SCALE);
 	ctx.fillStyle = '#000';
-	ctx.fillText(ch, ox / SCALE, oy / SCALE);
+	draw(ctx);
 	const data = ctx.getImageData(0, 0, w, h).data;
 
 	// 各行のインクの左端と右端の画素の角を集める（凸包にはこれで足りる）

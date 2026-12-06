@@ -8,9 +8,12 @@
 | --- | --- | --- |
 | 制作展の名前 | `title` | 文字列 |
 | 会期 | `period` | 開始日と終了日 |
+| 開催時間 | `hours` | 文字列（`"8:40-19:00"` など） |
 | テーマ | `theme` | 文字列 |
 | 会場 | `venue` | 名前 |
 | X アカウント | `x` | URL（`https://x.com/itf_digicon2026`） |
+| Instagram アカウント | `instagram` | URL（`https://www.instagram.com/itf_digicon2026/`） |
+| 入場料の表記 | `admission` | 文字列（`"入場無料"` など） |
 | 授業の紹介 | `about` | 文章 |
 
 ### 作品ごとの情報
