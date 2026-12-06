@@ -1,15 +1,74 @@
 ---
-// 会期・会場・お知らせ（X）の札
+// 会期・時間・教室・SNS・入場料の札（ポスター右下の組み方に合わせる）。
+// 枠なし（.plate-bare）で、文字だけが背景の上に乗る。
+// 書体・ウェイト・大きさの比・字間・カーニング・行の位置・字の始まりの位置は、ポスターの PDF の値を写したもの。
+// 札の文字の大きさ（1em）をポスターの 1 行目（33.77pt）に当て、ほかの行は pt の比を em にしてある
 import Plate from './Plate.astro';
-import { site, formatPeriod } from '../../lib/data';
+import { site, formatPeriodPoster } from '../../lib/data';
 
-const period = formatPeriod(site.period);
-/** X のアカウント名（URL の最後の部分） */
+const period = formatPeriodPoster(site.period);
+/** SNS のアカウント名（URL の最後の部分） */
 const xHandle = site.x.split('/').filter(Boolean).pop();
+
+/**
+ * 1 字ずつに分け、ポスターのカーニング（その字の後ろに足す間隔。単位はその行の em）を付ける。
+ * extra のキーは字の位置（0 始まり）。文言が変わって位置がずれても、間隔が少し変わるだけで崩れはしない
+ */
+const kern = (text: string, extra: Record<number, number>) =>
+	[...text].map((ch, i) => ({ ch, style: extra[i] ? `margin-right:${extra[i]}em` : undefined }));
+
+// 教室は「7A203, 207」のように「, 」で 2 つに分かれる。ポスターではそれぞれの始まりの位置が決まっている
+const [venueA, venueB] = site.venue.split(', ');
 ---
 
-<Plate class="px-8 pt-8 pb-6 text-left max-md:px-4 max-md:pt-4 max-md:pb-3 md:absolute md:top-[360px] md:right-[88px]">
-	<h1 class="font-display text-[clamp(36px,4vw,56px)] font-black leading-none tracking-tight whitespace-nowrap max-md:text-[27px]">{period}</h1>
-	<h2 class="mt-3 text-[22px] font-medium max-md:mt-2 max-md:text-[15px]">{site.venue}</h2>
-	<p class="mt-2 font-label text-[13px] text-mute max-md:mt-1 max-md:text-[12px]">時間（未定）・<a href={site.x} target="_blank" rel="noopener noreferrer" class="link-ext">X @{xHandle}<span class="sr-only">（外部サイト・新しいタブで開く）</span></a></p>
+<!--
+	PC では最初の画面の右下に置く（位置は HeroSection.astro の外側の箱で決める）。画面の高さに収まるよう、文字の大きさは幅に比例させつつ上限をつける。
+	各行は行の高さを 1 にし、上の余白で、ベースラインどうしの間隔をポスターに合わせている（Futura PT・小塚ゴシックの字面で測った値）
+-->
+<Plate class="plate-bare pt-[26px] font-poster text-[clamp(14px,1.42vw,23px)] leading-none text-ink max-md:text-[3.2vw]">
+	<!-- 1 行目：小塚ゴシック Light 33.77pt。語の始まりの位置をポスターに合わせるため、語ごとに幅を決める -->
+	<p class="palt font-light whitespace-nowrap">
+		<!-- 語の後ろの空白は読み上げとコピーのため。幅を決めた箱の中に置くので、並びには影響しない -->
+		<span class="inline-block w-[11.685em] tracking-[-0.111em] whitespace-pre">ディジタルコンテンツ表現実習 </span><span class="ml-[1.086em] inline-block w-[1.966em] tracking-[-0.06em] whitespace-pre">2026 </span><span class="ml-[0.189em] tracking-[-0.044em]">制作展</span>
+	</p>
+	<!-- 会期：Futura PT Medium 195.57pt（1 行目の 5.791 倍）。間の記号は、右向きの三角を 2 つ並べた図形（ポスターでも文字ではなく図形） -->
+	<p class="relative mt-[-0.0456em] ml-[-0.134em] font-latin text-[5.791em] font-medium whitespace-nowrap [font-kerning:none]">
+		<span class="inline-block w-[2.2772em] tracking-[-0.138em]">{kern(period.start, { 0: 0.013, 1: 0.138, 2: 0.008 }).map(({ ch, style }) => <span style={style}>{ch}</span>)}</span><span class="sr-only">から</span><span class="tracking-[-0.112em]">{period.end}</span>
+		<!-- 三角の中心はベースラインの 0.2611em 上。行の箱の下端はベースラインの 0.171em 下（Futura PT・行の高さ 1 のとき）なので、下端から 0.3468em -->
+		<svg aria-hidden="true" viewBox="0 0 57.814 33.38" class="absolute bottom-[0.3468em] left-[2.0427em] h-[0.17067em] w-[0.29562em] fill-current">
+			<path d="M0 0L28.907 16.69L0 33.38ZM28.907 0L57.814 16.69L28.907 33.38Z" />
+		</svg>
+	</p>
+	<!-- 時間：Futura PT Light 65.40pt。「1」と「9」の間のツメは、書体のカーニングでポスターと同じになる -->
+	<p class="mt-[-0.192em] font-latin text-[1.937em] font-light whitespace-nowrap">{site.hours}</p>
+	<!-- 教室：Futura PT Medium 93.65pt -->
+	<p class="mt-[0.067em] ml-[0.010em] font-latin text-[2.773em] font-medium whitespace-nowrap [font-kerning:none]">
+		{
+			venueB === undefined ? (
+				<span class="tracking-[-0.127em]">{site.venue}</span>
+			) : (
+				<>
+					<span class="inline-block w-[2.714em] tracking-[-0.127em]">{kern(venueA, { 1: 0.1399, 2: 0.0895, 3: 0.101 }).map(({ ch, style }) => <span style={style}>{ch}</span>)}</span><span class="inline-block w-[0.334em] tracking-[-0.067em] whitespace-pre">, </span><span class="tracking-[-0.05em]">{kern(venueB, { 0: 0.0125 }).map(({ ch, style }) => <span style={style}>{ch}</span>)}</span>
+				</>
+			)
+		}
+	</p>
+	<div class="palt mt-[0.401em] flex items-baseline">
+		<!--
+			SNS：Futura PT Book 38.68pt。ポスターの見た目に合わせて下線は出さず、ホバーで下線を出す。
+			幅を決めて、右の入場料の始まりをポスターの位置（1 行目の始まりから 14.445em）に合わせる
+		-->
+		<p class="ml-[0.151em] w-[12.46em] shrink-0 font-latin text-[1.1454em] font-normal whitespace-nowrap">
+			<a href={site.x} target="_blank" rel="noopener noreferrer" class="underline-offset-4 hover:underline">X<span class="sr-only">（外部サイト・新しいタブで開く）</span></a>&amp;<a href={site.instagram} target="_blank" rel="noopener noreferrer" class="underline-offset-4 hover:underline">Instagram<span class="sr-only">（外部サイト・新しいタブで開く）</span></a>{' '}@{xHandle}
+		</p>
+		<!-- 入場料：小塚ゴシック Light 28.60pt。ベースラインは SNS より 1 行目の 0.1em 上 -->
+		<p class="relative top-[-0.118em] text-[0.847em] font-light tracking-[-0.068em] whitespace-nowrap">{site.admission}</p>
+	</div>
 </Plate>
+
+<style>
+	/* 小塚ゴシックは、ポスター（Illustrator の文字ツメ）に近づけるためプロポーショナルの字幅を使う */
+	.palt {
+		font-feature-settings: 'palt';
+	}
+</style>

@@ -15,10 +15,16 @@ export interface Work {
 export interface Site {
 	title: string;
 	period: { start: string; end: string };
+	/** 開催時間（例："8:40-19:00"） */
+	hours: string;
 	theme: { title: string; statement: string };
 	venue: string;
 	/** お知らせを出す X アカウントの URL */
 	x: string;
+	/** お知らせを出す Instagram アカウントの URL */
+	instagram: string;
+	/** 入場料の表記（例："入場無料"） */
+	admission: string;
 	works: Work[];
 }
 
@@ -35,6 +41,15 @@ export function formatPeriod(p: Site['period']): string {
 	const [y2, m2, d2] = p.end.split('-');
 	const end = y1 === y2 ? `${m2}.${d2}` : `${y2}.${m2}.${d2}`;
 	return `${y1}.${m1}.${d1} — ${end}`;
+}
+
+/** ポスター表記の会期パーツ（例：12.17 と 18、月をまたぐときは 12.31 と 1.02） */
+export function formatPeriodPoster(p: Site['period']): { start: string; end: string } {
+	const [, m1, d1] = p.start.split('-');
+	const [, m2, d2] = p.end.split('-');
+	const start = `${Number(m1)}.${d1}`;
+	const end = m1 === m2 ? d2 : `${Number(m2)}.${d2}`;
+	return { start, end };
 }
 
 /**

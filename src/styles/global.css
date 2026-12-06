@@ -1,9 +1,10 @@
 @import "tailwindcss";
 
-/* 値の出どころは docs/design/tokens.md（Figma の「案F4」）。名前を変えるときは文書も直す */
+/* 値の出どころは docs/design/tokens.md（Figma の「案F4」。地の色と最初の画面の書体は制作展ポスターに合わせた）。名前を変えるときは文書も直す */
 @theme {
-  --color-board: #ecedea;
-  --color-hole: #cdd1cd;
+  /* 地はポスターと同じ白。孔はポスターのガラスの網に近い淡い青灰色 */
+  --color-board: #ffffff;
+  --color-hole: #d3dbe6;
   --color-panel: #ffffff;
   --color-ink: #151718;
   --color-mute: #5e6560;
@@ -21,6 +22,9 @@
   --font-body: "IBM Plex Sans JP", sans-serif;
   --font-label: "M PLUS 1 Code", "IBM Plex Sans JP", monospace;
   --font-statement: "Shippori Mincho", serif;
+  /* ポスターの書体（最初の画面で使う）。Adobe Fonts のキットから読み込む（layouts/BaseLayout.astro） */
+  --font-latin: "futura-pt", "kozuka-gothic-pr6n", sans-serif;
+  --font-poster: "kozuka-gothic-pr6n", sans-serif;
 }
 
 /* 有孔ボードの格子。lib/board.ts の値と必ずそろえる */
@@ -86,6 +90,12 @@ html {
   background: var(--color-panel);
   border: 2px solid var(--color-ink);
   border-radius: 6px;
+}
+
+/* 枠なしの札：吊られてはいるが、枠と面を出さず文字だけを見せる（最初の画面。ポスターの組み方に合わせる） */
+.plate-bare {
+  background: transparent;
+  border-color: transparent;
 }
 
 /* ラベル（テープ） */
