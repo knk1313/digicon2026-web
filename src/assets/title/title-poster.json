@@ -1,0 +1,98 @@
+{
+ "unitsPerPt": 1,
+ "width": 570.35,
+ "height": 498.7,
+ "glyphs": [
+  {
+   "ch": "つ",
+   "line": 0,
+   "originX": -8.93,
+   "baselineY": 126.76,
+   "em": 144.05
+  },
+  {
+   "ch": "な",
+   "line": 0,
+   "originX": 130.49,
+   "baselineY": 126.76,
+   "em": 144.05
+  },
+  {
+   "ch": "ぐ",
+   "line": 0,
+   "originX": 266.62,
+   "baselineY": 126.76,
+   "em": 144.05
+  },
+  {
+   "ch": "、",
+   "line": 0,
+   "originX": 410.67,
+   "baselineY": 126.76,
+   "em": 144.05
+  },
+  {
+   "ch": "か",
+   "line": 1,
+   "originX": -8.93,
+   "baselineY": 304.09,
+   "em": 144.05
+  },
+  {
+   "ch": "わ",
+   "line": 1,
+   "originX": 130.49,
+   "baselineY": 304.09,
+   "em": 144.05
+  },
+  {
+   "ch": "る",
+   "line": 1,
+   "originX": 260.14,
+   "baselineY": 304.09,
+   "em": 144.05
+  },
+  {
+   "ch": "、",
+   "line": 1,
+   "originX": 404.19,
+   "baselineY": 304.09,
+   "em": 144.05
+  },
+  {
+   "ch": "う",
+   "line": 2,
+   "originX": -8.93,
+   "baselineY": 481.41,
+   "em": 144.05
+  },
+  {
+   "ch": "ま",
+   "line": 2,
+   "originX": 123.59,
+   "baselineY": 481.41,
+   "em": 144.05
+  },
+  {
+   "ch": "れ",
+   "line": 2,
+   "originX": 256.75,
+   "baselineY": 481.41,
+   "em": 144.05
+  },
+  {
+   "ch": "る",
+   "line": 2,
+   "originX": 387.26,
+   "baselineY": 481.41,
+   "em": 144.05
+  },
+  {
+   "ch": "、",
+   "line": 2,
+   "originX": 531.31,
+   "baselineY": 481.41,
+   "em": 144.05
+  }
+ ]
+}

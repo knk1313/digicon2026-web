@@ -1,13 +1,13 @@
 // 吊られたタイトルの物理と操作。React には乗せず、器の SVG の中身を直接作って動かす。
 // 文字は planck.js の世界（lib/physics/board-world.ts）の凸多角形の物体。ワイヤーはロープ関節、巻き上げはロープを少しずつ縮める。
 // 見た目の要素を作る・書き込むのは view.ts
-import { MOBILE_MAX, gridFor, snapX, snapYAbove, type BoardGrid } from '../../../lib/board';
+import { MIN_DROP, MOBILE_MAX, gridFor, snapX, snapYAbove, type BoardGrid } from '../../../lib/board';
 import { EVENTS, on, type StatementClosedDetail } from '../../../lib/events';
 import { clamp } from '../../../lib/math';
 import { reducedMotion } from '../../../lib/motion';
 import { GRAVITY_PX, boardWorld, capVelocity, m, tagOf, toM, toPx, touchingSolid } from '../../../lib/physics/board-world';
 import { stepWire, wireCable } from '../../../lib/physics/cable';
-import { glyphShape, type GlyphShape, type Vec } from '../../../lib/physics/glyph';
+import { pathShape, type GlyphShape, type Vec } from '../../../lib/physics/glyph';
 import { Rope } from '../../../lib/physics/rope';
 import { show } from '../../../lib/svg';
 import { STAGE_COLORS } from '../../../lib/colors';
@@ -21,10 +21,16 @@ import {
 	ROWS,
 	SNAP_KICK,
 	THROW_MAX_SPEED,
+	TITLE_BOTTOM_GAP,
 	TITLE_LAYOUT,
 	TITLE_PEG_GAP,
+	TITLE_RIGHT_GAP,
+	TITLE_SIZE_MAX,
+	TITLE_SIZE_MIN,
+	desktopLayout,
 	type TitleLayout,
 } from './config';
+import { GLYPHS, GLYPH_ASCENT, GLYPH_COMMA_RIGHT, GLYPH_INK_SHIFT, GLYPH_UNITS } from './glyphs';
 import { hullDistance, reduceHull } from './hull';
 import type { Drag, Letter, Pending, Phase, RopeDrag, Target, TitlePeg } from './types';
 import {
@@ -63,7 +69,6 @@ export class TitleScene {
 	private ptr: Vec | null = null;
 	private layers!: TitleLayers;
 	private preview!: Preview;
-	private family = '';
 	private destroyed = false;
 	private landedNotified = false;
 	private offs: (() => void)[] = [];
@@ -78,14 +83,7 @@ export class TitleScene {
 	) {}
 
 	async init(): Promise<void> {
-		this.family = getComputedStyle(document.documentElement).getPropertyValue('--font-display').trim() || 'Murecho, sans-serif';
-		// 字の形を測る前に、タイトルの字の書体を読み込んでおく
-		try {
-			await document.fonts.load(`900 96px ${this.family}`, ROWS.join(''));
-			await document.fonts.ready;
-		} catch {
-			// 読み込めなくても代わりの書体で測って描けばずれない
-		}
+		// タイトルの字はロゴの字形（glyphs.ts の path）なので、書体の読み込みを待たずに組み立てられる
 		if (this.destroyed) return;
 		this.build();
 
@@ -95,18 +93,31 @@ export class TitleScene {
 		let lastW = this.hero.clientWidth;
 		let lastH = this.hero.clientHeight;
 		let raf = 0;
-		const ro = new ResizeObserver(() => {
+		const rebuildIfChanged = (forceSizeCheck: boolean) => {
 			cancelAnimationFrame(raf);
 			raf = requestAnimationFrame(() => {
+				if (this.destroyed) return;
 				const w = this.hero.clientWidth;
 				const h = this.hero.clientHeight;
-				if (w === lastW && Math.abs(h - lastH) < 1) return;
+				const sizeChanged = w !== lastW || Math.abs(h - lastH) >= 1;
+				if (forceSizeCheck && !sizeChanged) return;
 				lastW = w;
 				lastH = h;
+				if (!sizeChanged) {
+					const boardRect = this.board.getBoundingClientRect();
+					this.grid = gridFor(boardRect.width);
+					this.measureBounds();
+					const next = this.pickLayout(boardRect.width, this.hero.getBoundingClientRect());
+					if (next.size === this.layout.size) return;
+				}
 				this.build();
 			});
-		});
+		};
+		const ro = new ResizeObserver(() => rebuildIfChanged(false));
 		ro.observe(this.hero);
+		for (const el of this.hero.querySelectorAll<HTMLElement>('[data-hero-works], [data-hero-period]')) ro.observe(el);
+		// ポスター書体（Adobe Fonts）の読み込み後に札の大きさが変わった場合も、重ならない大きさを選び直す
+		document.fonts?.ready.then(() => rebuildIfChanged(false));
 		const offLayout = on(EVENTS.layout, () => this.measureBounds());
 		const offFrame = this.world.addListener({ before: (dt) => this.beforeStep(dt), after: () => this.render() });
 		const move = (e: PointerEvent) => this.onWindowMove(e);
@@ -185,20 +196,18 @@ export class TitleScene {
 
 		const boardRect = this.board.getBoundingClientRect();
 		this.grid = gridFor(boardRect.width);
-		this.layout = boardRect.width <= MOBILE_MAX ? TITLE_LAYOUT.phone : TITLE_LAYOUT.desktop;
 		this.measureBounds();
 		// ページの端の見えない壁（HangLayer も置くが、こちらが先に組み立つこともあるので置いておく）
 		this.world.setBounds(boardRect.width, this.board.scrollHeight);
 		const heroRect = this.hero.getBoundingClientRect();
+		this.layout = this.pickLayout(boardRect.width, heroRect);
 		({ layers: this.layers, preview: this.preview } = createLayers(this.svgEl, this.grid, heroRect.width, heroRect.height));
 
 		const L = this.layout;
 		const g = this.grid;
 		const { x: offX, y: offY } = this.off;
-		const font = `900 ${L.size}px ${this.family}`;
-		// CSS の line-height: 1 で並べたときのベースライン
-		const metrics = this.measureFont(font);
-		const baseOffset = (L.size - (metrics.ascent + metrics.descent)) / 2 + metrics.ascent;
+		// 文字の箱（1em 四方）の上端からベースラインまで（インクが上寄りにならないよう補正する）
+		const baseOffset = (L.size * (GLYPH_ASCENT + GLYPH_INK_SHIFT)) / GLYPH_UNITS;
 
 		this.titlePegs = [];
 		ROWS.forEach((row, r) => {
@@ -209,7 +218,7 @@ export class TitleScene {
 					drawComma(this.layers, ch, cx, baseline, L.size);
 					return;
 				}
-				const shape = glyphShape(ch, font, L.size);
+				const shape = pathShape(ch, GLYPHS[ch], L.size, GLYPH_UNITS);
 				const pegX = snapX(g, cx + offX) - offX;
 				// その段の文字の箱の上端から、少し上の孔の列（段のなかでペグの高さをそろえる）
 				const rowTop = L.y0 + r * L.dy;
@@ -218,7 +227,7 @@ export class TitleScene {
 				const tp = this.createTitlePeg(pegX, pegY, ringY - pegY);
 				this.titlePegs.push(tp);
 				// 重心の位置：文字の基準点（cx, baseline）から重心へ
-				const letter = this.createLetter(ch, r, shape, font, { x: cx + shape.centroid.x, y: baseline + shape.centroid.y });
+				const letter = this.createLetter(ch, r, shape, L.size, { x: cx + shape.centroid.x, y: baseline + shape.centroid.y });
 				this.hangOn(letter, { x: pegX, y: pegY, length: tp.length, titlePeg: tp }, false);
 				this.letters.push(letter);
 			});
@@ -229,12 +238,38 @@ export class TitleScene {
 		this.world.kick();
 	}
 
-	private measureFont(font: string): { ascent: number; descent: number } {
-		const ctx = document.createElement('canvas').getContext('2d');
-		if (!ctx) return { ascent: this.layout.size * 0.88, descent: this.layout.size * 0.12 };
-		ctx.font = font;
-		const mt = ctx.measureText('あ');
-		return { ascent: mt.fontBoundingBoxAscent, descent: mt.fontBoundingBoxDescent };
+	/**
+	 * PC のタイトルの配置を選ぶ。文字の大きさを TITLE_SIZE_MAX から 2px ずつ下げ、
+	 * 下の出展作品の札（を吊るペグ）と右下の日付の札に重ならない最初の大きさにする（下限 TITLE_SIZE_MIN）。
+	 * 札の位置は、HangLayer に揺らされない外側の箱（HeroSection.astro の data-hero-works / data-hero-period）で測る
+	 */
+	private pickLayout(boardWidth: number, heroRect: DOMRect): TitleLayout {
+		if (boardWidth <= MOBILE_MAX) return TITLE_LAYOUT.phone;
+		const rectIn = (sel: string) => {
+			const el = this.hero.querySelector<HTMLElement>(sel);
+			if (!el) return null;
+			const r = el.getBoundingClientRect();
+			return { left: r.left - heroRect.left, top: r.top - heroRect.top };
+		};
+		const works = rectIn('[data-hero-works]');
+		const period = rectIn('[data-hero-period]');
+		// 出展作品の札を吊るペグは、札の上端から MIN_DROP 上の点のすぐ上の孔（hang/measure.ts と同じ求め方）。そのペグの頭より上に文字の下端を収める
+		const worksTop = works ? works.top : heroRect.height - 196;
+		const worksPegY = snapYAbove(this.grid, worksTop + this.off.y - MIN_DROP) - this.off.y;
+		const maxBottom = worksPegY - this.grid.peg / 2 - TITLE_BOTTOM_GAP;
+		const maxRight = (period ? period.left : heroRect.width - 80) - TITLE_RIGHT_GAP;
+
+		const lastRow = ROWS.length - 1;
+		const lastRowLen = [...ROWS[lastRow]].length;
+		for (let s = TITLE_SIZE_MAX; s > TITLE_SIZE_MIN; s -= 2) {
+			const L = desktopLayout(s);
+			// 右端は最後の段の読点、下端は最後の段の文字（読点は右端にあり、下の札とは横に離れている）
+			const commaCenterX = L.x0 + lastRow * L.roff + (lastRowLen - 0.5) * L.adv;
+			const titleRight = commaCenterX + L.size * (GLYPH_COMMA_RIGHT / GLYPH_UNITS - 0.5);
+			const titleBottom = L.y0 + lastRow * L.dy + L.size;
+			if (titleRight <= maxRight && titleBottom <= maxBottom) return L;
+		}
+		return desktopLayout(TITLE_SIZE_MIN);
 	}
 
 	/** 最初の画面の位置と、文字を動かせる範囲（ページ全体。最初の画面の座標）を測る */
@@ -251,10 +286,10 @@ export class TitleScene {
 		};
 	}
 
-	private createLetter(ch: string, row: number, shape: GlyphShape, font: string, center: Vec): Letter {
+	private createLetter(ch: string, row: number, shape: GlyphShape, size: number, center: Vec): Letter {
 		const body = this.world.createPolygon(this.toBoard(center), reduceHull(shape.hull, MAX_VERTS), { kind: 'letter' });
 		const letter: Letter = {
-			...createLetterEls(this.layers, this.grid, ch, shape, font),
+			...createLetterEls(this.layers, this.grid, ch, shape, size),
 			ch,
 			row,
 			color: STAGE_COLORS[row],

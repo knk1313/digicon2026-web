@@ -1,12 +1,14 @@
 ---
-// 作品への入口の札。件数はデータから出す（worksCount があればそれを、なければ作品の件数を出す）
+// 作品への入口の札。件数はデータから出す（worksCount があればそれを、なければ作品の件数を出す）。
+// 枠なしの札なので、PC では上下の余白を詰めて中身を下へ寄せる（上は吊られる側の孔の分 16px だけ残す）。
+// 札が低くなったぶん、上のタイトルを大きくできる（TitleScene.ts が札の上端を測って文字の大きさを決める）
 import Plate from './Plate.astro';
 import { site } from '../../lib/data';
 ---
 
-<Plate class="max-w-[520px] px-6 pt-7 pb-5 max-md:px-4 max-md:pt-4 max-md:pb-3 md:min-w-[302px]">
+<Plate class="plate-bare max-w-[520px] px-6 pt-4 pb-0 max-md:px-4 max-md:pt-4 max-md:pb-3 md:min-w-[302px]">
 	<h2 class="font-display text-[20px] font-black leading-none max-md:text-[16px]">出展作品</h2>
 	<div class="mt-5 flex items-end max-md:mt-2 justify-between gap-6">
-		<p class="font-display text-[40px] font-black leading-none max-md:text-[30px]">{site.worksCount ?? site.works.length}<span class="ml-1 text-[17px] font-medium max-md:text-[15px]">作品</span></p>
+		<p class="font-latin text-[44px] font-bold leading-none max-md:text-[32px]">{site.worksCount ?? site.works.length}<span class="ml-1 font-poster text-[16px] font-medium max-md:text-[14px]">作品</span></p>
 	</div>
 </Plate>

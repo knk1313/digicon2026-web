@@ -4,6 +4,7 @@ import type { BoardGrid } from '../../../lib/board';
 import type { GlyphShape, Vec } from '../../../lib/physics/glyph';
 import type { Rope } from '../../../lib/physics/rope';
 import { setAttrs, show, svg } from '../../../lib/svg';
+import { GLYPHS, glyphTransform } from './glyphs';
 
 /** 重なり順の層（下から：ワイヤー、ペグ、文字、手前に出すもの） */
 export interface TitleLayers {
@@ -62,22 +63,17 @@ export function createLayers(root: SVGSVGElement, grid: BoardGrid, width: number
 	return { layers, preview };
 }
 
-/** 読点。ワイヤーなしで、その位置に固定して描く（落ちない） */
+/** 読点。ワイヤーなしで、その位置に固定して描く（落ちない）。x, baseline は送りの箱の横の中央とベースライン */
 export function drawComma(layers: TitleLayers, ch: string, x: number, baseline: number, size: number): void {
-	const t = svg('text', { x, y: baseline, 'text-anchor': 'middle', fill: 'var(--color-ink)' }, layers.letters);
-	t.style.font = `900 ${size}px var(--font-display)`;
-	t.textContent = ch;
+	svg('path', { d: GLYPHS[ch], transform: glyphTransform(size, x, baseline), fill: 'var(--color-ink)' }, layers.letters);
 }
 
-/** 文字の要素を作る。原点は字形の重心 */
-export function createLetterEls(layers: TitleLayers, grid: BoardGrid, ch: string, shape: GlyphShape, font: string): LetterEls {
+/** 文字の要素を作る。原点は字形の重心。字形はロゴの path（glyphs.ts）で、形を測ったのと同じ大きさで描く */
+export function createLetterEls(layers: TitleLayers, grid: BoardGrid, ch: string, shape: GlyphShape, size: number): LetterEls {
 	const wire = svg('path', { fill: 'none', stroke: 'var(--color-wire)', 'stroke-width': grid.wire, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, layers.wires);
 	const ringEl = svg('circle', { r: 3, fill: 'none', stroke: 'var(--color-wire)', 'stroke-width': 1.4 }, layers.wires);
 	const g = svg('g', { 'data-title-letter': ch }, layers.letters);
-	const text = svg('text', { x: -shape.centroid.x, y: -shape.centroid.y, 'text-anchor': 'middle', fill: 'var(--color-ink)' }, g);
-	// 形を測ったのと同じ font で描く（字形の下端と当たり判定をそろえる）
-	text.style.font = font;
-	text.textContent = ch;
+	svg('path', { d: GLYPHS[ch], transform: glyphTransform(size, -shape.centroid.x, -shape.centroid.y), fill: 'var(--color-ink)' }, g);
 	const pts = shape.hull.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ');
 	const outline = svg('polygon', { points: pts, fill: 'none', stroke: 'var(--color-ink)', 'stroke-width': 1.2, 'stroke-dasharray': '4 3' }, g);
 	const hit = svg('polygon', { points: pts, fill: 'transparent' }, g);

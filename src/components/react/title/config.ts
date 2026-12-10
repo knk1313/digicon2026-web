@@ -31,7 +31,25 @@ export interface TitleLayout {
 	size: number;
 }
 
+/** PC のタイトルの文字の大きさの範囲（px）。画面に合わせて TitleScene.ts がこの範囲で選ぶ */
+export const TITLE_SIZE_MAX = 160;
+export const TITLE_SIZE_MIN = 72;
+
+/**
+ * PC のタイトルの配置を文字の大きさから作る。96px のときに元の配置（送り 102・段の間隔 136）になる比にしてある。
+ * 送りは大きさの 17/16、段の間隔は大きさの 1.25 倍 + 16px。
+ * 送りと段の間隔は孔の間隔の倍数とは限らない。ペグは孔に吸着するので、文字の中心とペグが数 px ずれることがある
+ */
+export function desktopLayout(size: number): TitleLayout {
+	return { x0: 84, y0: 60, adv: Math.round((size * 17) / 16), roff: 34, dy: Math.round(size * 1.25 + 16), size };
+}
+
 export const TITLE_LAYOUT: { desktop: TitleLayout; phone: TitleLayout } = {
-	desktop: { x0: 84, y0: 82, adv: 102, roff: 34, dy: 136, size: 96 },
+	desktop: desktopLayout(96),
 	phone: { x0: 20, y0: 92, adv: 66, roff: 22, dy: 88, size: 60 },
 };
+
+/** タイトルの右端と日付の札のあいだに最低限空ける距離（px） */
+export const TITLE_RIGHT_GAP = 48;
+/** タイトルの下端と、出展作品の札を吊るペグの頭のあいだに最低限空ける距離（px） */
+export const TITLE_BOTTOM_GAP = 8;
