@@ -1,15 +1,13 @@
 ---
-// トップページ。節の順番と中身は docs/design/rules.md の「節の構成」
+// トップページ（先行公開版）。最初の画面（最初の棚まで）とフッターだけを出す。
+// 作品・アクセスの節と作品概要のパネルは、本公開のときに戻す
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Header from '../components/astro/Header.astro';
 import HeroSection from '../components/astro/HeroSection.astro';
-import WorksSection from '../components/astro/WorksSection.astro';
-import InfoSection from '../components/astro/InfoSection.astro';
 import Footer from '../components/astro/Footer.astro';
 import HangLayer from '../components/react/HangLayer';
 import StatementButton from '../components/react/StatementButton';
 import StatementModal from '../components/react/StatementModal';
-import WorkDetail from '../components/react/WorkDetail';
 import { site } from '../lib/data';
 ---
 
@@ -18,15 +16,11 @@ import { site } from '../lib/data';
 	<!-- isolate：ボードの中の z-index（作品カードなど）を中に閉じ込め、上に固定したヘッダーより前に出さない -->
 	<main data-board class="relative isolate overflow-hidden bg-board text-ink font-body">
 		<HeroSection />
-		<WorksSection />
-		<InfoSection />
 		<HangLayer client:only="react" />
 	</main>
 	<Footer />
 	<StatementButton client:only="react" />
 	<StatementModal client:only="react" />
-	<!-- 作品概要のパネル（WP4）。digicon:work-open で開く -->
-	<WorkDetail client:only="react" />
 
 	<script>
 		// 「ステートメントを読む」などから、シートを開く合図を出す

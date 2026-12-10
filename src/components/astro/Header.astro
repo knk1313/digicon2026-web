@@ -4,11 +4,8 @@
 // 右端はステートメントのボタンが画面の上端から吊られるので空けておく。
 // スクロールしても画面の上に残す（sticky）。ボードの中身（main は isolate）より手前、
 // ステートメントのモーダル（z-30）・ボタン（z-40）・作品概要（z-50）より奥に置く
-const items = [
-	{ href: '#works', label: '作品' },
-	{ href: '#info', label: 'アクセス' },
-	{ href: '#archive', label: 'アーカイブ' },
-];
+// 先行公開版では作品・アクセスの節がないので、アーカイブだけを並べる
+const items = [{ href: '#archive', label: 'アーカイブ' }];
 ---
 
 <header class="sticky top-0 z-20 border-b border-hair bg-panel text-ink">
