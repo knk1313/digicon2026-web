@@ -15,6 +15,8 @@ export interface Work {
 export interface Site {
 	title: string;
 	period: { start: string; end: string };
+	/** 出展作品の数。作品のデータがそろう前に数だけ出すときに使う（ないときは works の件数） */
+	worksCount?: number;
 	theme: { title: string; statement: string };
 	venue: string;
 	/** お知らせを出す X アカウントの URL */
