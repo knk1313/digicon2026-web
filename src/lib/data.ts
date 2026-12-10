@@ -15,6 +15,8 @@ export interface Work {
 export interface Site {
 	title: string;
 	period: { start: string; end: string };
+	/** 公開時間（「10:00〜17:00」の形）。ないときは「時間（未定）」と出す */
+	hours?: string;
 	/** 出展作品の数。作品のデータがそろう前に数だけ出すときに使う（ないときは works の件数） */
 	worksCount?: number;
 	theme: { title: string; statement: string };
