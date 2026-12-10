@@ -15,7 +15,7 @@ export interface Work {
 export interface Site {
 	title: string;
 	period: { start: string; end: string };
-	/** 開催時間（例："10:00-17:00"） */
+	/** 開催時間（例："8:40-19:00"） */
 	hours: string;
 	/** 出展作品の数。作品のデータがそろう前に数だけ出すときに使う（ないときは works の件数） */
 	worksCount?: number;
