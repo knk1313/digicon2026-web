@@ -2,9 +2,9 @@
 
 /* 値の出どころは docs/design/tokens.md（Figma の「案F4」。地の色と最初の画面の書体は制作展ポスターに合わせた）。名前を変えるときは文書も直す */
 @theme {
-  /* 地はポスターと同じ白。孔はポスターのガラスの網に近い淡い青灰色 */
+  /* 地はポスターと同じ白。孔はポスターのガラスの網に近い淡い青灰色を、背景の帯の上で目立たないようさらに薄くしたもの */
   --color-board: #ffffff;
-  --color-hole: #d3dbe6;
+  --color-hole: #e6ebf2;
   --color-panel: #ffffff;
   --color-ink: #151718;
   --color-mute: #5e6560;
