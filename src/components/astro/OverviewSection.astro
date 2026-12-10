@@ -1,0 +1,54 @@
+---
+// 開催概要。最初の画面の下、フッターの上に置く。
+// 日時・会場・料金・主催を、見出しと中身の 2 列で並べる（スマホでは見出しの下に中身を置く）。
+// 日時は会期（period）と開催時間（hours）から作る。会場の表記はポスター向けの venue とは別に、ここで書く
+import Section from './Section.astro';
+import Plate from './Plate.astro';
+import { site } from '../../lib/data';
+
+/** 「2026-12-17」を「12月17日（木）」の形にする */
+const formatDay = (iso: string) => {
+	const [y, m, d] = iso.split('-').map(Number);
+	const week = '日月火水木金土'[new Date(y, m - 1, d).getDay()];
+	return `${m}月${d}日（${week}）`;
+};
+
+/** 会期の初日から最終日までの日付（「YYYY-MM-DD」） */
+const days: string[] = [];
+for (let t = new Date(`${site.period.start}T00:00:00`); t <= new Date(`${site.period.end}T00:00:00`); t.setDate(t.getDate() + 1)) {
+	days.push(`${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`);
+}
+/** 開催時間は「8:40-19:00」で持っているので、文章の中では「〜」でつなぐ */
+const hours = site.hours.replace('-', '〜');
+
+const accessUrl = 'https://www.slis.tsukuba.ac.jp/grad/access/access/';
+---
+
+<Section name="overview" id="overview" label="開催概要">
+	<Plate class="max-w-[720px] px-8 pt-8 pb-7 max-md:px-5 max-md:pt-6 max-md:pb-5">
+		<h2 class="font-display text-[32px] font-black leading-none max-md:text-[24px]">開催概要</h2>
+		<dl class="mt-7 grid grid-cols-[4em_1fr] gap-x-6 gap-y-5 text-[15px] leading-relaxed max-md:mt-5 max-md:grid-cols-1 max-md:gap-y-1 max-md:text-[14px]">
+			<dt class="font-label font-bold text-mute max-md:mt-3">日時</dt>
+			<dd>
+				<ul>
+					{days.map((d) => <li>{formatDay(d)} {hours}</li>)}
+				</ul>
+			</dd>
+
+			<dt class="font-label font-bold text-mute max-md:mt-3">会場</dt>
+			<dd>
+				<a href={accessUrl} target="_blank" rel="noopener noreferrer" class="link-ext">筑波大学 春日エリア<span class="sr-only">（外部サイト・新しいタブで開く）</span></a> 7A203, 7A207教室
+			</dd>
+
+			<dt class="font-label font-bold text-mute max-md:mt-3">料金</dt>
+			<dd>{site.admission}</dd>
+
+			<dt class="font-label font-bold text-mute max-md:mt-3">主催</dt>
+			<dd>
+				筑波大学 情報学群 情報メディア創成学類<br />
+				<!-- 狭い画面では、人名の途中ではなく括弧の前で折り返す -->
+				ディジタルコンテンツ表現実習<span class="inline-block">（指導教員：落合陽一、李晶晶）</span>
+			</dd>
+		</dl>
+	</Plate>
+</Section>

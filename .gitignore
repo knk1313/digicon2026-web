@@ -17,6 +17,13 @@ npm-debug.log*
 .claude/settings.local.json
 .claude/.credentials.json
 
+# OpenCodeの設定
+.opencode
+
+# Playwright のテスト出力（npm run test:layout）
+test-results/
+playwright-report/
+
 # エディタ
 .idea/
 
