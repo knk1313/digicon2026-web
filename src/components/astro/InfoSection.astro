@@ -1,0 +1,13 @@
+---
+// ③ 開催情報・アクセス。いまは地図の札だけ
+import Section from './Section.astro';
+import Plate from './Plate.astro';
+---
+
+<Section name="info" id="info" label="開催情報・アクセス">
+	<div class="grid grid-cols-[1.1fr_1fr] gap-x-[40px] gap-y-[84px] max-md:grid-cols-1 max-md:gap-y-[64px]">
+		<Plate class="col-span-full px-4 pt-7 pb-4">
+			<div class="grid h-[280px] place-items-center rounded-[4px] border border-hair font-label text-[13px] text-mute max-md:h-[200px]">地図（未定）</div>
+		</Plate>
+	</div>
+</Section>

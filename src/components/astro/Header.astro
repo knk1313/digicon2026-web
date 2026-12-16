@@ -1,0 +1,38 @@
+---
+// ページの上端のヘッダー。ロゴとページ内の移動を横一列に並べる（スマホでは左端のハンバーガーとロゴだけ。リンクはハンバーガーの中）。
+// 有孔ボード（main[data-board]）の外、その上に置くので、ボードの上の座標（タイトルのペグなど）はずれない。
+// 右端はステートメントのボタンが画面の上端から吊られるので空けておく。
+// スクロールしても画面の上に残す（sticky）。ボードの中身（main は isolate）より手前、
+// ステートメントのモーダル（z-30）・ボタン（z-40）・作品概要（z-50）より奥に置く
+// 先行公開版では作品・アクセスの節がないので、開催概要とアーカイブだけを並べる
+const items = [
+	{ href: '#overview', label: '開催概要' },
+	{ href: '#archive', label: 'アーカイブ' },
+];
+---
+
+<header class="sticky top-0 z-20 border-b border-hair bg-panel text-ink">
+	<div class="flex h-14 items-center gap-10 px-[60px] pr-[200px] max-md:gap-3 max-md:px-[16px] max-md:pr-[150px]">
+		<!-- スマホ：左端のハンバーガー。開くとヘッダーの下にリンクが並ぶ（JS なしで動く） -->
+		<details class="group hidden max-md:block">
+			<summary aria-label="メニュー" class="grid h-10 w-10 cursor-pointer list-none place-items-center [&::-webkit-details-marker]:hidden">
+				<span aria-hidden="true" class="flex w-5 flex-col gap-[5px]">
+					<span class="block h-[2px] bg-ink transition-transform group-open:translate-y-[7px] group-open:rotate-45"></span>
+					<span class="block h-[2px] bg-ink transition-opacity group-open:opacity-0"></span>
+					<span class="block h-[2px] bg-ink transition-transform group-open:-translate-y-[7px] group-open:-rotate-45"></span>
+				</span>
+			</summary>
+			<nav aria-label="ページ内の移動" class="absolute top-full right-0 left-0 border-b border-hair bg-panel px-[26px] py-3">
+				<ul class="flex flex-col text-[15px]">
+					{items.map((i) => <li><a href={i.href} class="link-page block py-2.5">{i.label}</a></li>)}
+				</ul>
+			</nav>
+		</details>
+		<a href="#" class="font-label text-[16px] font-bold tracking-wider whitespace-nowrap max-md:text-[12px] max-md:tracking-normal">つなぐ、かわる、うまれる、</a>
+		<nav aria-label="ページ内の移動" class="max-md:hidden">
+			<ul class="flex gap-7 text-[13px]">
+				{items.map((i) => <li><a href={i.href} class="link-page">{i.label}</a></li>)}
+			</ul>
+		</nav>
+	</div>
+</header>

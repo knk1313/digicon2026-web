@@ -1,0 +1,59 @@
+---
+// ① 最初の画面。
+// タイトルは左上から右下へ斜めに下りる（文字は絶対配置）。その下の左に出展作品の札、右下に日付の札を置く。
+// 背景には制作展ポスターの ∞ の帯（poster-bg.png）を中央ぞろえで敷く。有孔ボードの地より手前、ペグ・ワイヤー・札より奥。
+// 日付の札は PC では右下に絶対配置し、スマホでは流れに戻す。
+// PC では高さを「画面の高さ − ヘッダー（57px）」にし、札を下へ寄せて、下端の棚が画面の下端にちょうど来るようにする。
+// タイトルの文字の大きさは、出展作品の札・日付の札に重ならない範囲でいちばん大きくなるよう、TitleScene.ts が札の位置を測って決める。
+// 上の余白 430px は、いちばん小さいタイトル（72px）の下端に、札を吊るペグの分を足した位置（1280×720 の画面で最初の画面にちょうど収まる）。
+// 画面が低くてこれより入らないときは節が伸びる。
+// 下の余白 92px は、棚を吊るペグ（棚の上端から 24〜58px 上）が札の下端に重ならない分
+import { Image } from 'astro:assets';
+import posterBg from '../../assets/poster-bg.png';
+import Section from './Section.astro';
+import WorksEntryPlate from './WorksEntryPlate.astro';
+import PeriodPlate from './PeriodPlate.astro';
+import HangingTitle from '../react/HangingTitle';
+import { site } from '../../lib/data';
+---
+
+<Section name="hero" label="最初の画面" flush class="relative flex flex-wrap items-end justify-between content-end gap-x-12 gap-y-10 min-h-[calc(100svh-57px)] px-[80px] pt-[430px] pb-[92px] max-md:flex-col max-md:flex-nowrap max-md:items-stretch max-md:gap-y-12 max-md:px-[26px] max-md:pt-[372px] max-md:pb-[84px]">
+	<!--
+		ポスター背景（装飾）。有孔ボードの地（孔を含む）の上に mix-blend-multiply で重ねる。
+		地も画像の地も白なので、画像の白い所では孔がそのまま見え、∞ の帯の上では孔が帯の色に染まる。
+		画像はポスター背景（1414×2000）の左右に 300px ずつ足したもの。ポスターで切れていた ∞ の帯の端を、帯だけの画像（mebius.png）で補ってある。
+		∞ の帯は画像の縦 8%〜75% にあるので、PC では画像を節の高さの 1.5 倍にして上へ 12% ずらし、帯が節の高さに収まるようにする。左右は中央ぞろえ
+	-->
+	<div aria-hidden="true" class="poster-bg-wrap pointer-events-none absolute inset-0 z-0 overflow-hidden select-none mix-blend-multiply">
+		<Image
+			src={posterBg}
+			alt=""
+			format="webp"
+			widths={[768, 1200, 2014]}
+			sizes="(max-width: 767px) 143vw, 160vh"
+			loading="eager"
+			decoding="async"
+			class="absolute top-[-12%] left-1/2 h-[150%] w-auto max-w-none -translate-x-1/2 max-md:top-0 max-md:h-auto max-md:w-[142.4%]"
+		/>
+	</div>
+	<h1 class="sr-only">{site.title} つなぐ、かわる、うまれる</h1>
+	<HangingTitle client:only="react" />
+	<!--
+		札は外側の箱に入れる。HangLayer が揺らすのは中の .plate だけなので、
+		TitleScene.ts はこの箱の位置（data-hero-works の上端、data-hero-period の左端と上端）を測ってタイトルの大きさを決める
+	-->
+	<div data-hero-works class="max-md:w-full">
+		<WorksEntryPlate />
+	</div>
+	<div data-hero-period class="md:absolute md:right-[80px] md:bottom-[92px]">
+		<PeriodPlate />
+	</div>
+</Section>
+
+<style>
+	/* 下端をぼかして次の節へ自然につなぐ */
+	.poster-bg-wrap {
+		-webkit-mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
+		mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
+	}
+</style>
