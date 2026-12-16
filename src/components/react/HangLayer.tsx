@@ -26,5 +26,5 @@ export default function HangLayer() {
 		return () => scene.destroy();
 	}, []);
 
-	return <svg ref={svgRef} aria-hidden="true" className="pointer-events-none absolute top-0 left-0 z-10" width={0} height={0} />;
+	return <svg ref={svgRef} aria-hidden="true" className="pointer-events-none absolute top-0 left-0 z-[5]" width={0} height={0} />;
 }

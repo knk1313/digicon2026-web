@@ -38,7 +38,7 @@ const PULL_SLACK = 1.04;
  */
 const TIED = { damp: 0.85, iters: 30 };
 /** ケーブルの最下点は、面の下端からこれより上に収める（下端の状態の行と重ねない） */
-const SAG_FLOOR = 52;
+const SAG_FLOOR = 36;
 
 const keyOf = (c: Pair) => `${c.a}|${c.b}`;
 const makePair = (x: string, y: string): Pair => (x < y ? { a: x, b: y } : { a: y, b: x });
@@ -64,16 +64,38 @@ function slackFor(p: Pt, q: Pt, maxY: number, want: number): number {
 	return Math.max(1.005, Math.min(want, 1 + (8 * room * room) / (3 * d * d)));
 }
 
-// カテゴリーの言葉の大きさ。Figma の面のように、少しずつ大きさを変えて散らす
+/** 画面幅に応じた作品一覧の列数（max-md: 2列、max-lg: 3列、lg以上: 5列） */
+function columnCountFor(width: number): number {
+	if (width <= 767) return 2;
+	if (width <= 1023) return 3;
+	return 5;
+}
+
+/** もっとも短い列にカードを積んで、画像あり／なしカードを隙間なく詰める */
+function packColumns(works: Work[], colCount: number, heights: Map<string, number>, gap: number): Work[][] {
+	const cols: Work[][] = Array.from({ length: colCount }, () => []);
+	const colH = new Array<number>(colCount).fill(0);
+	for (const w of works) {
+		let best = 0;
+		for (let c = 1; c < colCount; c++) {
+			if (colH[c] < colH[best]) best = c;
+		}
+		cols[best].push(w);
+		const est = heights.get(w.id) ?? (w.thumbnail ? 360 : 190);
+		colH[best] += est + gap;
+	}
+	return cols;
+}
+// カテゴリーの言葉の大きさ。見出しの横に並べてコンパクトに収める
 const WORD_SIZE = [
-	'text-[30px] max-md:text-[16px]',
-	'text-[24px] max-md:text-[15px]',
-	'text-[28px] max-md:text-[16px]',
-	'text-[22px] max-md:text-[14px]',
-	'text-[26px] max-md:text-[15px]',
+	'text-[16px] max-md:text-[13px]',
+	'text-[14px] max-md:text-[12px]',
+	'text-[15px] max-md:text-[13px]',
+	'text-[13.5px] max-md:text-[12px]',
+	'text-[15px] max-md:text-[12.5px]',
 ];
-// 3列の格子のどこに寄せるか（PC）。5つ目は右端の列に置く
-const WORD_PLACE = ['md:justify-self-start', 'md:justify-self-center', 'md:justify-self-end', 'md:justify-self-start md:translate-x-[40px]', 'md:col-start-3 md:justify-self-end'];
+// 3列の格子のどこに寄せるか（PC）。5件以下のときは5つ目を右端列へ、それより多いときは折り返しと干渉しないよう並べる
+const WORD_PLACE = ['lg:justify-self-start', 'lg:justify-self-center', 'lg:justify-self-end', 'lg:justify-self-start', 'lg:justify-self-center'];
 
 export default function WorksBoard({ works, categories }: Props) {
 	const [pairs, setPairs] = useState<Pair[]>([]);
@@ -85,6 +107,11 @@ export default function WorksBoard({ works, categories }: Props) {
 	const [near, setNear] = useState<string | null>(null);
 
 	const panelRef = useRef<HTMLDivElement>(null);
+	const listRef = useRef<HTMLDivElement>(null);
+	const cardRefs = useRef(new Map<string, HTMLElement>());
+	const cardHeights = useRef(new Map<string, number>());
+	const [colCount, setColCount] = useState(5);
+	const [layoutRev, setLayoutRev] = useState(0);
 	const jackRefs = useRef(new Map<string, HTMLButtonElement>());
 	/** 端子の中心（面の左上から）。面の大きさが変わるたびに測り直す */
 	const jacks = useRef<Record<string, Pt>>({});
@@ -148,18 +175,20 @@ export default function WorksBoard({ works, categories }: Props) {
 				const B = k.b!();
 				k.slack = slackFor(A, B, maxY, SLACK);
 				k.relen();
+				const label = labelRefs.current.get(key);
+				const mid = k.mid();
+				// ラベル付近にポインタがあるときはケーブルを押しのけない（押そうとしたボタンが逃げないようにする）
+				const nearLabel = push && label && Math.hypot(push.x - label.offsetLeft, push.y - label.offsetTop) < 42;
 				if (still) k.settle(60);
-				else k.step(push);
+				else k.step(nearLabel ? undefined : push);
 				const d = k.path();
 				pathRefs.current.get(key)?.setAttribute('d', d);
 				hitRefs.current.get(key)?.setAttribute('d', d);
-				const label = labelRefs.current.get(key);
 				if (label) {
-					const m = k.mid();
 					// ほぼ縦のケーブルは、真ん中が間の言葉に重なるので、ラベルを右へずらす
 					const side = Math.abs(B.x - A.x) < 40 ? label.offsetWidth / 2 + 10 : 0;
-					label.style.left = `${m.x + side}px`;
-					label.style.top = `${Math.min(m.y, maxY)}px`;
+					label.style.left = `${mid.x + side}px`;
+					label.style.top = `${Math.min(mid.y, maxY)}px`;
 				}
 			}
 			const p = pull.current;
@@ -176,10 +205,41 @@ export default function WorksBoard({ works, categories }: Props) {
 		return () => cancelAnimationFrame(frame);
 	}, []);
 
-	// カードの増減やペグの点灯が変わったら、HangLayer に測り直させる
-	useEffect(() => {
-		emit(EVENTS.layout);
-	}, [visible, pairs.length]);
+	// 画面幅の列数（5 / 3 / 2）と各カードの実際の高さを測り、最短列に詰めて HangLayer へ通知する
+	useLayoutEffect(() => {
+		const list = listRef.current;
+		if (!list) return;
+		const update = () => {
+			const nextCols = columnCountFor(window.innerWidth);
+			let changed = nextCols !== colCount;
+			for (const [id, el] of cardRefs.current) {
+				const h = Math.round(el.offsetHeight);
+				if (h > 0 && Math.abs((cardHeights.current.get(id) ?? 0) - h) > 2) {
+					cardHeights.current.set(id, h);
+					changed = true;
+				}
+			}
+			if (changed) {
+				if (nextCols !== colCount) setColCount(nextCols);
+				else setLayoutRev((r) => r + 1);
+			}
+			emit(EVENTS.layout);
+		};
+		update();
+		const ro = new ResizeObserver(update);
+		ro.observe(list);
+		window.addEventListener('resize', update);
+		return () => {
+			ro.disconnect();
+			window.removeEventListener('resize', update);
+		};
+	}, [colCount, visible, pairs.length]);
+
+	const columns = useMemo(
+		() => packColumns(visible, colCount, cardHeights.current, colCount === 2 ? 56 : 72),
+		// layoutRev は計測値更新後の再詰め直しに使う
+		[visible, colCount, layoutRev],
+	);
 
 	// Esc で選択・ドラッグをやめる
 	useEffect(() => {
@@ -271,6 +331,7 @@ export default function WorksBoard({ works, categories }: Props) {
 
 	const onJackPointerDown = (cat: string) => (e: PointerEvent<HTMLButtonElement>) => {
 		if (e.button !== 0) return;
+		if (!jacks.current[cat]) measure();
 		pointer.current = { from: cat, id: e.pointerId, x: e.clientX, y: e.clientY, dragging: false };
 		e.currentTarget.setPointerCapture(e.pointerId);
 	};
@@ -319,145 +380,155 @@ export default function WorksBoard({ works, categories }: Props) {
 
 	return (
 		<>
-			{/* カテゴリーの面 */}
-			<div
-				ref={panelRef}
-				className="plate relative mt-[84px] px-10 pt-12 pb-[88px] max-md:mt-[64px] max-md:px-3 max-md:pt-9 max-md:pb-[72px]"
-				data-hang="0.1,0.5,0.9"
-				data-hang-lit={pairs.length > 0 ? TSUNAGU : undefined}
-				role="group"
-				aria-label="カテゴリーの面"
-				onPointerMove={(e) => {
-					if (e.pointerType === 'mouse' || pull.current) ptr.current = toPanel(e);
-				}}
-				onPointerLeave={() => {
-					if (!pull.current) ptr.current = null;
-				}}
-			>
-				<p className="sr-only">
-					端子を押して選び、もう1つの端子を押すとケーブルでつながり、両方のカテゴリーをもつ作品だけが残ります。ケーブルのラベルを押すと抜けます。Esc で選択をやめます。
-				</p>
-				<ul className="relative z-20 grid grid-cols-3 items-center gap-x-6 gap-y-14 max-md:grid-cols-2 max-md:gap-x-2 max-md:gap-y-9">
-					{categories.map((cat, i) => {
-						const on = connected.has(cat);
-						const selected = source === cat;
-						const lit = isLit(cat);
-						return (
-							<li key={cat} className={`flex items-center gap-2.5 max-md:gap-1.5 ${WORD_PLACE[i % WORD_PLACE.length]}`}>
-								<span className={`font-display font-black leading-none whitespace-nowrap ${WORD_SIZE[i % WORD_SIZE.length]}`}>{cat}</span>
-								<button
-									type="button"
-									ref={(el) => {
-										if (el) jackRefs.current.set(cat, el);
-										else jackRefs.current.delete(cat);
-									}}
-									data-jack={cat}
-									aria-label={`${cat}の端子`}
-									aria-pressed={selected}
-									onClick={() => onJackClick(cat)}
-									onPointerDown={onJackPointerDown(cat)}
-									onPointerMove={onJackPointerMove}
-									onPointerUp={onJackPointerUp}
-									onPointerCancel={onJackPointerCancel}
-									className={[
-										'relative grid h-[22px] w-[22px] shrink-0 cursor-crosshair touch-none place-items-center rounded-full border-2 bg-ink transition-[outline-color,transform] max-md:h-[20px] max-md:w-[20px]',
-										'outline-offset-[3px] focus-visible:outline-2 focus-visible:outline-ink',
-										selected || lit ? 'border-tsunagu outline-2 outline-tsunagu' : 'border-ink',
-										dragFrom && lit ? 'scale-125' : '',
-									].join(' ')}
-								>
-									{/* 端子の穴 */}
-									<span aria-hidden="true" className="block h-[8px] w-[8px] rounded-full border border-hair bg-wire" />
-								</button>
-								{/* ランプ：つないでいると黄色に点く */}
-								<span
-									aria-hidden="true"
-									className={`block h-[7px] w-[7px] shrink-0 rounded-full border ${on ? 'border-ink bg-tsunagu' : 'border-mute bg-panel'}`}
-								/>
-								{on && <span className="sr-only">（つないでいる）</span>}
-							</li>
-						);
-					})}
-				</ul>
+			{/* 上段：PC では「作品」見出し札の右横にコンパクトなカテゴリーの面を並べる（スマホでは縦に積む） */}
+			<div className="flex items-start gap-8 max-md:flex-col max-md:items-stretch max-md:gap-12">
+				<div className="plate shrink-0 px-6 pt-7 pb-5 max-md:self-start max-md:px-5 max-md:pt-6 max-md:pb-4 md:w-[230px] lg:w-[260px]" data-hang="0.18,0.82">
+					<h1 className="font-display text-[40px] font-black leading-none max-md:text-[30px]">作品</h1>
+					<p className="mt-3 text-[13px] leading-relaxed text-mute">気になるカテゴリーを、ケーブルでつないでみよう。</p>
+				</div>
 
-				{/* ケーブル。端子より下、言葉より上に重ねる。形は毎フレーム書き換える */}
-				<svg aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 h-full w-full overflow-visible">
+				{/* カテゴリーの面 */}
+				<div
+					ref={panelRef}
+					className="plate relative min-w-0 flex-1 px-6 pt-8 pb-11 max-md:px-3 max-md:pt-7 max-md:pb-10"
+					data-hang="0.1,0.5,0.9"
+					data-hang-lit={pairs.length > 0 ? TSUNAGU : undefined}
+					role="group"
+					aria-label="カテゴリーの面"
+					onPointerMove={(e) => {
+						if (e.pointerType === 'mouse' || pull.current) ptr.current = toPanel(e);
+					}}
+					onPointerLeave={() => {
+						if (!pull.current) ptr.current = null;
+					}}
+				>
+					<p className="sr-only">
+						端子を押して選び、もう1つの端子を押すとケーブルでつながり、両方のカテゴリーをもつ作品だけが残ります。ケーブルのラベルを押すと抜けます。Esc で選択をやめます。
+					</p>
+					<ul className="pointer-events-none relative z-20 grid grid-cols-3 items-center gap-x-4 gap-y-6 max-lg:grid-cols-2 max-md:gap-x-2 max-md:gap-y-5">
+						{categories.map((cat, i) => {
+							const on = connected.has(cat);
+							const selected = source === cat;
+							const lit = isLit(cat);
+							const place = categories.length <= 5 && i === 4 ? 'lg:col-start-3 lg:justify-self-end' : WORD_PLACE[i % WORD_PLACE.length];
+							return (
+								<li key={cat} className={`flex min-w-0 items-center gap-2 max-md:gap-1.5 ${place}`}>
+									<span className={`min-w-0 font-display font-black leading-tight ${WORD_SIZE[i % WORD_SIZE.length]}`}>{cat}</span>
+									<button
+										type="button"
+										ref={(el) => {
+											if (el) jackRefs.current.set(cat, el);
+											else jackRefs.current.delete(cat);
+										}}
+										data-jack={cat}
+										aria-label={`${cat}の端子`}
+										aria-pressed={selected}
+										onClick={() => onJackClick(cat)}
+										onPointerDown={onJackPointerDown(cat)}
+										onPointerMove={onJackPointerMove}
+										onPointerUp={onJackPointerUp}
+										onPointerCancel={onJackPointerCancel}
+										className={[
+											'pointer-events-auto relative grid h-[18px] w-[18px] shrink-0 cursor-crosshair touch-none place-items-center rounded-full border-2 bg-ink transition-[outline-color,transform]',
+											'outline-offset-[3px] focus-visible:outline-2 focus-visible:outline-ink',
+											selected || lit ? 'border-tsunagu outline-2 outline-tsunagu' : 'border-ink',
+											dragFrom && lit ? 'scale-125' : '',
+										].join(' ')}
+									>
+										{/* 端子の穴 */}
+										<span aria-hidden="true" className="block h-[7px] w-[7px] rounded-full border border-hair bg-wire" />
+									</button>
+									{/* ランプ：つないでいると黄色に点く */}
+									<span
+										aria-hidden="true"
+										className={`block h-[6px] w-[6px] shrink-0 rounded-full border ${on ? 'border-ink bg-tsunagu' : 'border-mute bg-panel'}`}
+									/>
+									{on && <span className="sr-only">（つないでいる）</span>}
+								</li>
+							);
+						})}
+					</ul>
+
+					{/* ケーブル。端子より下、言葉より上に重ねる。形は毎フレーム書き換える */}
+					<svg aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 h-full w-full overflow-visible">
+						{pairs.map((c) => {
+							const key = keyOf(c);
+							return (
+								<g key={key} data-no-drag className="cursor-pointer" onClick={() => unplug(c)}>
+									{/* 押しやすいよう、見えない太い線を下に敷く */}
+									<path
+										ref={(el) => {
+											if (el) hitRefs.current.set(key, el);
+											else hitRefs.current.delete(key);
+										}}
+										fill="none"
+										stroke="transparent"
+										strokeWidth={18}
+										style={{ pointerEvents: 'stroke' }}
+									/>
+									<path
+										ref={(el) => {
+											if (el) pathRefs.current.set(key, el);
+											else pathRefs.current.delete(key);
+										}}
+										fill="none"
+										stroke={TSUNAGU}
+										strokeWidth={3}
+										strokeLinecap="round"
+										strokeLinejoin="round"
+										style={{ pointerEvents: 'stroke' }}
+									/>
+								</g>
+							);
+						})}
+						{dragFrom && (
+							<>
+								<path ref={pullPath} fill="none" stroke={TSUNAGU} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+								<circle ref={pullDot} r={4} fill={TSUNAGU} stroke="var(--color-ink)" strokeWidth={1} />
+							</>
+						)}
+					</svg>
+
+					{/* ケーブルの真ん中の件数のラベル。押すと抜ける。位置は毎フレーム書き換える */}
 					{pairs.map((c) => {
 						const key = keyOf(c);
+						const n = counts.get(key) ?? 0;
 						return (
-							<g key={key} className="cursor-pointer" onClick={() => unplug(c)}>
-								{/* 押しやすいよう、見えない太い線を下に敷く */}
-								<path
-									ref={(el) => {
-										if (el) hitRefs.current.set(key, el);
-										else hitRefs.current.delete(key);
-									}}
-									fill="none"
-									stroke="transparent"
-									strokeWidth={18}
-									style={{ pointerEvents: 'stroke' }}
-								/>
-								<path
-									ref={(el) => {
-										if (el) pathRefs.current.set(key, el);
-										else pathRefs.current.delete(key);
-									}}
-									fill="none"
-									stroke={TSUNAGU}
-									strokeWidth={3}
-									strokeLinecap="round"
-									strokeLinejoin="round"
-									style={{ pointerEvents: 'stroke' }}
-								/>
-							</g>
+							<button
+								key={key}
+								data-no-drag
+								ref={(el) => {
+									if (el) labelRefs.current.set(key, el);
+									else labelRefs.current.delete(key);
+								}}
+								type="button"
+								onClick={() => unplug(c)}
+								aria-label={`${c.a}と${c.b}のケーブルを抜く（${n === 0 ? '当てはまる作品なし' : `${n}作品`}）`}
+								title="押すと抜けます"
+								className="tape absolute z-30 -translate-x-1/2 -translate-y-1/2 cursor-pointer whitespace-nowrap outline-offset-2 focus-visible:outline-2 focus-visible:outline-ink"
+							>
+								{countLabel(n)} ×
+							</button>
 						);
 					})}
-					{dragFrom && (
-						<>
-							<path ref={pullPath} fill="none" stroke={TSUNAGU} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
-							<circle ref={pullDot} r={4} fill={TSUNAGU} stroke="var(--color-ink)" strokeWidth={1} />
-						</>
-					)}
-				</svg>
 
-				{/* ケーブルの真ん中の件数のラベル。押すと抜ける。位置は毎フレーム書き換える */}
-				{pairs.map((c) => {
-					const key = keyOf(c);
-					const n = counts.get(key) ?? 0;
-					return (
-						<button
-							key={key}
-							ref={(el) => {
-								if (el) labelRefs.current.set(key, el);
-								else labelRefs.current.delete(key);
-							}}
-							type="button"
-							onClick={() => unplug(c)}
-							aria-label={`${c.a}と${c.b}のケーブルを抜く（${n === 0 ? '当てはまる作品なし' : `${n}作品`}）`}
-							title="押すと抜けます"
-							className="tape absolute z-30 -translate-x-1/2 -translate-y-1/2 cursor-pointer whitespace-nowrap outline-offset-2 focus-visible:outline-2 focus-visible:outline-ink"
-						>
-							{countLabel(n)} ×
-						</button>
-					);
-				})}
-
-				{/* 状態の読み上げと、全部抜くボタン */}
-				<div className="absolute right-4 bottom-3 left-4 z-30 flex items-center justify-between gap-3 font-label text-[12px] text-mute max-md:right-3 max-md:left-3 max-md:text-[11px]">
-					<p aria-live="polite">
-						{pending ? `${pending}を選択中。つなぐ相手の端子を押してください` : status}
-					</p>
-					{pairs.length > 0 && (
-						<button type="button" onClick={unplugAll} className="cursor-pointer underline underline-offset-2 hover:text-ink">
-							つなぎ直す
-						</button>
-					)}
+					{/* 状態の読み上げと、全部抜くボタン */}
+					<div className="absolute right-4 bottom-2.5 left-4 z-30 flex items-center justify-between gap-3 font-label text-[11px] text-mute max-md:right-3 max-md:left-3">
+						<p aria-live="polite">
+							{pending ? `${pending}を選択中。つなぐ相手の端子を押してください` : status}
+						</p>
+						{pairs.length > 0 && (
+							<button type="button" data-no-drag onClick={unplugAll} className="cursor-pointer underline underline-offset-2 hover:text-ink">
+								つなぎ直す
+							</button>
+						)}
+					</div>
 				</div>
 			</div>
 
 			{/* 作品カード */}
 			{visible.length === 0 ? (
-				<div className="plate mt-[96px] inline-block px-7 pt-8 pb-6 max-md:mt-[72px] max-md:px-5" data-hang="0.18,0.82">
+				<div className="plate mt-[72px] inline-block px-7 pt-8 pb-6 max-md:mt-[56px] max-md:px-5" data-hang="0.18,0.82">
 					<span className="tape">0作品</span>
 					<p className="mt-3 font-display text-[24px] font-black max-md:text-[19px]">まだない</p>
 					<p className="mt-1 text-[14px] text-mute">新しい関係かもしれない。</p>
@@ -466,41 +537,59 @@ export default function WorksBoard({ works, categories }: Props) {
 					</button>
 				</div>
 			) : (
-				<ul
+				<div
+					ref={listRef}
+					role="region"
 					aria-label="作品一覧"
-					className="mt-[96px] grid grid-cols-5 gap-x-[30px] gap-y-[84px] max-lg:grid-cols-3 max-md:mt-[72px] max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-[64px]"
+					className="mt-[72px] grid grid-cols-5 items-start gap-x-[30px] max-lg:grid-cols-3 max-md:mt-[56px] max-md:grid-cols-2 max-md:gap-x-4"
 				>
-					{visible.map((w) => (
-						<li key={w.id}>
-							<article
-								className="plate group relative h-full px-3 pt-6 pb-4 focus-within:outline-2 focus-within:outline-offset-[3px] focus-within:outline-ink"
-								data-hang="0.25,0.75"
-								data-hang-lit={pairs.length > 0 ? TSUNAGU : undefined}
-							>
-								<div className="aspect-[16/10] rounded-[4px] border border-hair bg-board" aria-hidden="true" />
-								<h3 className="mt-3 text-[15px] font-medium leading-snug">
-									{/* カード全体を押せるよう、ボタンの当たりをカードいっぱいに広げる */}
-									<button
-										type="button"
-										data-work-id={w.id}
-										onClick={() => emit<WorkOpenDetail>(EVENTS.workOpen, { id: w.id })}
-										className="cursor-pointer text-left outline-none after:absolute after:inset-0 after:content-[''] group-hover:underline"
+					{columns.map((col, ci) => (
+						<ul key={ci} className="flex flex-col gap-y-[72px] max-md:gap-y-[56px]">
+							{col.map((w) => (
+								<li key={w.id}>
+									<article
+										ref={(el) => {
+											if (el) cardRefs.current.set(w.id, el);
+											else cardRefs.current.delete(w.id);
+										}}
+										className="plate group relative px-3 pt-6 pb-4 focus-within:outline-2 focus-within:outline-offset-[3px] focus-within:outline-ink"
+										data-hang="0.25,0.75"
+										data-hang-lit={pairs.length > 0 ? TSUNAGU : undefined}
 									>
-										{w.title}
-									</button>
-								</h3>
-								<p className="mt-1 text-[12px] text-mute">{w.authors.join('、')}</p>
-								<p className="mt-3 flex flex-wrap gap-1.5">
-									{w.categories.map((c) => (
-										<span key={c} className="chip">
-											{c}
-										</span>
-									))}
-								</p>
-							</article>
-						</li>
+										{w.thumbnail && (
+											<img
+												src={w.thumbnail}
+												alt=""
+												loading="lazy"
+												decoding="async"
+												className="mb-3 aspect-[16/10] w-full rounded-[4px] border border-hair bg-board object-cover"
+											/>
+										)}
+										<h3 className="text-[15px] font-medium leading-snug max-md:text-[14px]">
+											{/* カード全体を押せるよう、ボタンの当たりをカードいっぱいに広げる */}
+											<button
+												type="button"
+												data-work-id={w.id}
+												onClick={() => emit<WorkOpenDetail>(EVENTS.workOpen, { id: w.id })}
+												className="cursor-pointer text-left outline-none after:absolute after:inset-0 after:content-[''] group-hover:underline"
+											>
+												{w.title}
+											</button>
+										</h3>
+										<p className="mt-1 text-[12px] text-mute">{w.authors.join('、')}</p>
+										<p className="mt-2 flex flex-wrap gap-1">
+											{w.categories.map((c) => (
+												<span key={c} className="inline-flex items-center rounded-full border border-ink/75 bg-panel px-2 py-[1px] font-label text-[10px] leading-snug max-md:px-1.5 max-md:text-[9.5px]">
+													{c}
+												</span>
+											))}
+										</p>
+									</article>
+								</li>
+							))}
+						</ul>
 					))}
-				</ul>
+				</div>
 			)}
 		</>
 	);

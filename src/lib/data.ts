@@ -5,11 +5,15 @@ export interface Work {
 	id: string;
 	title: string;
 	authors: string[];
-	summary: string;
+	/** 制作者名がハンドルネームかどうか（本名を伏せる場合に true） */
+	handleName?: boolean;
+	summary?: string;
 	description: string;
-	thumbnail: string;
+	thumbnail?: string;
 	/** 1つ以上。トップページの絞り込みで使う */
 	categories: string[];
+	/** 来場者向けの注意事項・禁止事項 */
+	notices?: string[];
 }
 
 export interface Site {
@@ -17,8 +21,6 @@ export interface Site {
 	period: { start: string; end: string };
 	/** 開催時間（例："8:40-19:00"） */
 	hours: string;
-	/** 出展作品の数。作品のデータがそろう前に数だけ出すときに使う（ないときは works の件数） */
-	worksCount?: number;
 	theme: { title: string; statement: string };
 	venue: string;
 	/** お知らせを出す X アカウントの URL */

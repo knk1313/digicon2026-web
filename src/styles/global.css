@@ -92,6 +92,11 @@ html {
   border-radius: 6px;
 }
 
+/* ボード上の札は、吊り具（HangLayer: z-[5]）より常に手前に置く */
+[data-board] .plate {
+  z-index: 10;
+}
+
 /* 枠なしの札：吊られてはいるが、枠と面を出さず文字だけを見せる（最初の画面。ポスターの組み方に合わせる） */
 .plate-bare {
   background: transparent;
