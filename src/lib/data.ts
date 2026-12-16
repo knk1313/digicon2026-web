@@ -5,11 +5,15 @@ export interface Work {
 	id: string;
 	title: string;
 	authors: string[];
-	summary: string;
+	/** 制作者名がハンドルネームかどうか（本名を伏せる場合に true） */
+	handleName?: boolean;
+	summary?: string;
 	description: string;
-	thumbnail: string;
+	thumbnail?: string;
 	/** 1つ以上。トップページの絞り込みで使う */
 	categories: string[];
+	/** 来場者向けの注意事項・禁止事項 */
+	notices?: string[];
 }
 
 export interface Site {

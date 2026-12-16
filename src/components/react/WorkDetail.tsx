@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { GROMMET_OFFSET, MIN_DROP, gridFor, snapX, snapYAbove } from '../../lib/board';
-import { site } from '../../lib/data';
+import { site, type Work } from '../../lib/data';
 import { EVENTS, on, type WorkOpenDetail } from '../../lib/events';
 import { PinnedCard } from '../../lib/physics/pinned';
 import { reducedMotion } from '../../lib/motion';
@@ -34,7 +34,11 @@ function sameHang(a: PinGeom, b: PinGeom): boolean {
 	return same(a.pegs, b.pegs) && same(a.grommets, b.grommets);
 }
 
-export default function WorkDetail() {
+interface Props {
+	works?: Work[];
+}
+
+export default function WorkDetail({ works = site.works }: Props) {
 	const [workId, setWorkId] = useState<string | null>(null);
 	const [mounted, setMounted] = useState(false);
 	const [geo, setGeo] = useState<Geo | null>(null);
@@ -62,10 +66,10 @@ export default function WorkDetail() {
 	/** 外で押し始めたか（パネルの中で押してから外で離したときは閉じない） */
 	const downOutsideRef = useRef(false);
 
-	const index = workId ? site.works.findIndex((w) => w.id === workId) : -1;
-	const work = index >= 0 ? site.works[index] : null;
-	const prev = index >= 0 ? site.works[(index - 1 + site.works.length) % site.works.length] : null;
-	const next = index >= 0 ? site.works[(index + 1) % site.works.length] : null;
+	const index = workId ? works.findIndex((w) => w.id === workId) : -1;
+	const work = index >= 0 ? works[index] : null;
+	const prev = index >= 0 ? works[(index - 1 + works.length) % works.length] : null;
+	const next = index >= 0 ? works[(index + 1) % works.length] : null;
 
 	/** 今の位置・ワイヤー・幕の濃さを DOM に書く */
 	const apply = useCallback(() => {
@@ -188,7 +192,7 @@ export default function WorkDetail() {
 		() =>
 			on<WorkOpenDetail>(EVENTS.workOpen, (detail) => {
 				const id = detail?.id;
-				if (!id || !site.works.some((w) => w.id === id)) return;
+				if (!id || !works.some((w) => w.id === id)) return;
 				setWorkId(id);
 				if (!mountedRef.current) {
 					// 開いた時点のフォーカスを覚えておく（押したカード）
@@ -201,7 +205,7 @@ export default function WorkDetail() {
 					drop();
 				}
 			}),
-		[drop],
+		[drop, works],
 	);
 
 	// 置いた直後：測って、画面の上の外から落とす
@@ -278,13 +282,13 @@ export default function WorkDetail() {
 			{/* 後ろの幕 */}
 			<div ref={scrimRef} aria-hidden="true" className="fixed inset-0 bg-ink/35" style={{ opacity: 0 }} />
 
-			<div ref={contentRef} className="relative min-h-full px-7 pt-[124px] pb-16 max-md:px-[29px] max-md:pt-[96px]">
+			<div ref={contentRef} className="relative min-h-full px-7 pt-[124px] pb-16 max-md:px-4 max-md:pt-[56px] max-md:pb-8">
 				<section
 					ref={panelRef}
 					role="dialog"
 					aria-modal="true"
 					aria-labelledby={titleId}
-					className="plate relative mx-auto w-full max-w-[880px] cursor-grab px-10 pt-[14px] pb-8 will-change-transform max-md:cursor-auto max-md:px-4 max-md:pt-[20px] max-md:pb-6"
+					className="plate relative mx-auto w-full max-w-[880px] cursor-grab px-10 pt-[14px] pb-8 will-change-transform max-md:cursor-auto max-md:px-4 max-md:pt-[14px] max-md:pb-4"
 					style={{ transform: 'translate3d(0, -200vh, 0)' }}
 				>
 					<div className="flex items-start justify-between gap-4">
@@ -293,41 +297,59 @@ export default function WorkDetail() {
 							ref={closeRef}
 							type="button"
 							onClick={close}
-							className="chip cursor-pointer text-[13px] max-md:px-4 max-md:py-2 max-md:text-[14px]"
+							className="chip cursor-pointer text-[13px] max-md:px-3 max-md:py-1.5 max-md:text-[13px]"
 						>
 							閉じる <span aria-hidden="true">×</span>
 						</button>
 					</div>
 
-					<div className="mt-6 grid grid-cols-[minmax(0,400px)_minmax(0,1fr)] gap-x-8 max-md:mt-4 max-md:grid-cols-1 max-md:gap-y-5">
-						{/* サムネイル（画像はまだないので、作品カードと同じ仮の面） */}
-						<div aria-hidden="true" className="aspect-[16/10] rounded-[4px] border border-hair bg-hair" />
+					<div className="mt-6 grid grid-cols-[minmax(0,400px)_minmax(0,1fr)] gap-x-8 max-md:mt-3 max-md:grid-cols-1 max-md:gap-y-3">
+						{/* サムネイル（画像がないあいだ、スマホではスクロールを抑えるため仮枠を隠す） */}
+						{work.thumbnail ? (
+							<img
+								src={work.thumbnail}
+								alt={work.title}
+								className="aspect-[16/10] w-full rounded-[4px] border border-hair object-cover max-md:w-[200px]"
+							/>
+						) : (
+							<div aria-hidden="true" className="aspect-[16/10] rounded-[4px] border border-hair bg-hair max-md:hidden" />
+						)}
 						<div>
-							<h2 id={titleId} className="font-display text-[28px] font-black leading-tight max-md:text-[28px]">
+							<h2 id={titleId} className="font-display text-[28px] font-black leading-tight max-md:text-[21px] max-md:leading-snug">
 								{work.title}
 							</h2>
-							<p className="mt-3 text-[13px] text-mute max-md:text-[14px]">{authors}</p>
-							<ul className="mt-4 flex flex-wrap gap-1.5" aria-label="カテゴリー">
+							<p className="mt-3 text-[13px] text-mute max-md:mt-1.5 max-md:text-[13px]">{authors}</p>
+							<ul className="mt-4 flex flex-wrap gap-1.5 max-md:mt-2.5 max-md:gap-1" aria-label="カテゴリー">
 								{work.categories.map((c) => (
 									<li key={c}>
-										<span className="tape">{c}</span>
+										<span className="tape max-md:px-1.5 max-md:py-0.5 max-md:text-[10px]">{c}</span>
 									</li>
 								))}
 							</ul>
-							<p className="mt-4 text-[15px] leading-[1.8] max-md:text-[16px]">{work.summary}</p>
 						</div>
 					</div>
 
-					<p className="mt-7 text-[15px] leading-[1.8] max-md:mt-4 max-md:text-[14px]">{work.description}</p>
+					<p className="mt-7 whitespace-pre-line text-[15px] leading-[1.8] max-md:mt-3 max-md:text-[13.5px] max-md:leading-[1.65]">{work.description}</p>
 
-					<hr className="mt-6 border-0 border-t border-hair" />
+					{work.notices && work.notices.length > 0 && (
+						<div className="mt-5 rounded-[4px] border border-hair px-4 py-3 text-[13px] leading-relaxed max-md:mt-3 max-md:px-3 max-md:py-2 max-md:text-[12px]">
+							<p className="font-label text-[11px] font-bold text-mute">ご注意</p>
+							<ul className="mt-1 space-y-1">
+								{work.notices.map((n) => (
+									<li key={n}>{n}</li>
+								))}
+							</ul>
+						</div>
+					)}
 
-					<dl className="mt-5 flex flex-wrap items-baseline gap-x-6 gap-y-1">
+					<hr className="mt-6 border-0 border-t border-hair max-md:mt-4" />
+
+					<dl className="mt-5 flex flex-wrap items-baseline gap-x-6 gap-y-1 max-md:mt-3">
 						<dt className="font-label text-[12px] text-mute">クレジット</dt>
 						<dd className="text-[13px] font-medium">制作：{authors}</dd>
 					</dl>
 
-					<nav aria-label="前後の作品" className="mt-5 flex justify-between gap-4 font-label text-[13px] font-bold">
+					<nav aria-label="前後の作品" className="mt-5 flex justify-between gap-4 font-label text-[13px] font-bold max-md:mt-3">
 						{prev && (
 							<button
 								type="button"
