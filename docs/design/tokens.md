@@ -9,7 +9,7 @@ CSS では `src/styles/global.css` の `@theme` に入れる。変数名は下�
 | 名前 | 値 | 使い道 |
 | --- | --- | --- |
 | `--color-board` | `#FFFFFF` | 地（有孔ボード）。ポスターの地に合わせた白 |
-| `--color-hole` | `#D3DBE6` | 板の孔。淡い青灰色 |
+| `--color-hole` | `#E6EBF2` | 板の孔。ごく淡い青灰色 |
 | `--color-panel` | `#FFFFFF` | 札、カード、モーダルの面 |
 | `--color-ink` | `#151718` | 文字、札の枠線、吊られる側の孔の縁 |
 | `--color-mute` | `#5E6560` | 補足の文字 |

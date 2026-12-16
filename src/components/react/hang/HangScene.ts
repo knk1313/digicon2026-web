@@ -3,7 +3,7 @@
 import { gridFor, type BoardGrid } from '../../../lib/board';
 import { EVENTS, on } from '../../../lib/events';
 import { reducedMotion } from '../../../lib/motion';
-import { SCALE, boardWorld, capVelocity, toM, toPx } from '../../../lib/physics/board-world';
+import { SCALE, boardWorld, capVelocity, tagOf, toM, toPx } from '../../../lib/physics/board-world';
 import { stepWire, wireCable, type Pt } from '../../../lib/physics/cable';
 import { svg } from '../../../lib/svg';
 import { nearestHole, readHangSpec } from './measure';
@@ -153,7 +153,7 @@ export class HangScene {
 					? { pos: toPx(prev.body.getPosition()), angle: prev.body.getAngle(), v: prev.body.getLinearVelocity(), w: prev.body.getAngularVelocity() }
 					: null;
 				if (prev) this.dispose(prev);
-				const body = this.world.createPanel(home, home.w, home.h, { kind: 'panel', el });
+				const body = this.world.createPanel(home, home.w, home.h, { kind: 'panel', el, ghost: !!carry });
 				const lengths = pegs.map((p) => holeY - p.y);
 				let start = lengths;
 				if (carry) {
@@ -281,13 +281,32 @@ export class HangScene {
 		return { x: e.clientX - b.left, y: e.clientY - b.top };
 	}
 
+	private boardBounds(): { width: number; height: number } {
+		return { width: this.boardRect().width, height: this.board.scrollHeight };
+	}
+
+	/** ボード内の座標に収める（負の座標や画面外へ飛び出さないようにする） */
+	private clampToBoard(p: Pt): Pt {
+		const b = this.boardBounds();
+		return {
+			x: Math.min(Math.max(this.grid.ox, p.x), Math.max(this.grid.ox, b.width - this.grid.ox)),
+			y: Math.min(Math.max(this.grid.oy, p.y), Math.max(this.grid.oy, b.height - this.grid.oy)),
+		};
+	}
+
 	private onPegDown(el: HTMLElement, index: number, ev: PointerEvent): void {
 		if (ev.button !== 0) return;
 		const entry = this.entries.find((x) => x.el === el);
 		if (!entry) return;
 		ev.preventDefault();
 		ev.stopPropagation();
-		this.pegDrag = { entry, index, id: ev.pointerId, x: ev.clientX, y: ev.clientY, moved: false };
+		try {
+			(ev.currentTarget as Element | null)?.setPointerCapture?.(ev.pointerId);
+		} catch {
+			// ポインタ捕捉に対応しない入力は無視する
+		}
+		const cur = entry.pegs[index];
+		this.pegDrag = { entry, index, id: ev.pointerId, x: ev.clientX, y: ev.clientY, orig: { x: cur.x, y: cur.y }, moved: false };
 	}
 
 	/** ペグを p へ挿し替える。ワイヤーの長さはそのまま。高さが違えば札は傾いて吊られる */
@@ -321,7 +340,7 @@ export class HangScene {
 			// 札の上を押したときは、選ぶのをやめて、その札をつかみ直す
 			if (!t?.closest('[data-hang]')) {
 				const { entry, index } = this.pegSelected;
-				this.movePeg(entry, index, nearestHole(this.grid, this.toBoard(e)));
+				this.movePeg(entry, index, nearestHole(this.grid, this.toBoard(e), this.boardBounds()));
 				this.selectPeg(null);
 				this.suppressClick = true;
 				setTimeout(() => (this.suppressClick = false), 0);
@@ -366,9 +385,9 @@ export class HangScene {
 			}
 			if (pd.moved) {
 				// ペグは指についてくる（札も引っぱられる）。挿さる先の孔を輪で見せる
-				const p = this.toBoard(e);
+				const p = this.clampToBoard(this.toBoard(e));
 				this.movePeg(pd.entry, pd.index, p);
-				showHolePreview(this.preview, nearestHole(this.grid, p));
+				showHolePreview(this.preview, nearestHole(this.grid, p, this.boardBounds()));
 			}
 			return;
 		}
@@ -390,9 +409,15 @@ export class HangScene {
 		if (pd && pd.id === e.pointerId) {
 			this.pegDrag = null;
 			document.documentElement.style.cursor = '';
+			if (e.type === 'pointercancel') {
+				// pointercancel の座標は (0, 0) になることがあるため、スナップせず元の位置に戻す
+				if (pd.moved) this.movePeg(pd.entry, pd.index, pd.orig);
+				showHolePreview(this.preview, null);
+				return;
+			}
 			if (pd.moved) {
 				// 離した所にいちばん近い孔へ挿す
-				this.movePeg(pd.entry, pd.index, nearestHole(this.grid, this.toBoard(e)));
+				this.movePeg(pd.entry, pd.index, nearestHole(this.grid, this.toBoard(e), this.boardBounds()));
 				showHolePreview(this.preview, null);
 			} else {
 				// 動かさずに離した＝タップ。ペグを選ぶ／やめる
@@ -451,8 +476,12 @@ export class HangScene {
 		const held = this.held?.entry.el;
 		for (const e of this.entries) {
 			const holding = e.el === held;
+			const tag = tagOf(e.body);
 			// 吊られたまま元の長さに戻っている札は、何もしない（毎刻み、全部の札の孔を測らない）
-			if (!holding && !e.free && e.cur.every((c, i) => c <= e.lengths[i])) continue;
+			if (!holding && !e.free && e.cur.every((c, i) => c <= e.lengths[i])) {
+				if (tag?.ghost) tag.ghost = false;
+				continue;
+			}
 			e.ropes.forEach((rope, i) => {
 				const L = e.lengths[i];
 				const w = toPx(e.body.getWorldPoint(toM(e.holes[i])));
@@ -465,13 +494,18 @@ export class HangScene {
 					rope.setMaxLength(lim / SCALE);
 					e.cur[i] = Math.min(lim, Math.max(L, d));
 				} else if (e.free || e.cur[i] > L) {
-					// 離したら、いまの長さから元の長さへ巻き戻す（戻りながら揺れる）
+					// 離したら、いまの長さから元の長さへ巻き戻す（速さに上限を付けて、遠くのカードが跳ね上がらないようにする）
 					const base = Math.min(e.cur[i], d + 1);
-					e.cur[i] = Math.max(L, base + (L - base) * (1 - Math.exp(-5 * dt)) - 40 * dt);
+					const step = Math.min(900 * dt, (base - L) * (1 - Math.exp(-5 * dt)) + 40 * dt);
+					e.cur[i] = Math.max(L, base - step);
 					rope.setMaxLength(e.cur[i] / SCALE);
 					e.body.setAwake(true);
 				}
 			});
+			if (tag?.ghost && !holding && !e.free && e.cur.every((c, i) => c <= e.lengths[i])) {
+				tag.ghost = false;
+				capVelocity(e.body, RELEASE_MAX_SPEED, RELEASE_MAX_SPIN);
+			}
 			e.free = holding;
 		}
 	}

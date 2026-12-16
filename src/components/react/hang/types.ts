@@ -33,5 +33,7 @@ export interface PegDrag {
 	id: number;
 	x: number;
 	y: number;
+	/** ドラッグ開始時のペグの位置（キャンセル時に戻すため） */
+	orig: Pt;
 	moved: boolean;
 }

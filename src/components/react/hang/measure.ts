@@ -39,15 +39,23 @@ export function readHangSpec(el: HTMLElement, board: DOMRect, g: BoardGrid): Han
 	const fr = (el.dataset.hang ?? '0.5').split(',').map(Number);
 	const pegs = fr.map((f) => ({ x: snapX(g, left + r.width * f), y: pegY }));
 	const home = { x: left + r.width / 2, y: top + r.height / 2, w: r.width, h: r.height };
-	const holes = pegs.map((p) => ({ x: p.x - home.x, y: holeY - home.y }));
+	// 1本吊りのときは孔が中心からずれると斜めに傾くため、要素上の指定位置（中央なら 0）に孔を置く
+	const holes =
+		fr.length === 1
+			? [{ x: left + r.width * fr[0] - home.x, y: holeY - home.y }]
+			: pegs.map((p) => ({ x: p.x - home.x, y: holeY - home.y }));
 	const sig = `${pegs.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')} ${home.x.toFixed(1)},${home.y.toFixed(1)} ${home.w.toFixed(0)}x${home.h.toFixed(0)}`;
 	return { home, holes, pegs, holeY, kind, lit: el.dataset.hangLit, sig };
 }
 
-/** いちばん近い板の孔 */
-export function nearestHole(g: BoardGrid, p: Pt): Pt {
+/** いちばん近い板の孔（bounds を渡したときはボードの範囲内に収める） */
+export function nearestHole(g: BoardGrid, p: Pt, bounds?: { width: number; height: number }): Pt {
+	const rawX = Math.round((p.x - g.ox) / g.step) * g.step + g.ox;
+	const rawY = Math.round((p.y - g.oy) / g.step) * g.step + g.oy;
+	const maxX = bounds ? Math.max(g.ox, Math.floor((bounds.width - g.ox) / g.step) * g.step + g.ox) : Infinity;
+	const maxY = bounds ? Math.max(g.oy, Math.floor((bounds.height - g.oy) / g.step) * g.step + g.oy) : Infinity;
 	return {
-		x: Math.round((p.x - g.ox) / g.step) * g.step + g.ox,
-		y: Math.round((p.y - g.oy) / g.step) * g.step + g.oy,
+		x: Math.min(maxX, Math.max(g.ox, rawX)),
+		y: Math.min(maxY, Math.max(g.oy, rawY)),
 	};
 }
